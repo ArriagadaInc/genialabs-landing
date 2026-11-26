@@ -56,6 +56,7 @@ function checkWait(run, userSpeaking, assistantSpeaking) {
   if (assistantSpeaking) { stopWaitNotice(run); return; }
   if (userSpeaking) {
     stopWaitNotice(run);
+    if (run.lastSpeech == null) run.turnReplyText = '';
     run.lastSpeech = performance.now();
     return;
   }
@@ -64,6 +65,13 @@ function checkWait(run, userSpeaking, assistantSpeaking) {
   // Release the microphone and restore the start button if this turn never gets audio.
   run.replyTimeout = setTimeout(() => {
     if (!current(run)) return;
+    if (run.turnReplyText?.trim()) {
+      const answer = run.turnReplyText.trim();
+      end('La respuesta llegó por texto. Puedes leerla aquí o iniciar otra conversación.');
+      transcript.textContent = answer;
+      speakNotice(closingVoice, answer);
+      return;
+    }
     end(stalledAdvice);
     speakNotice(closingVoice, stalledAdvice);
   }, 12000);
@@ -211,6 +219,8 @@ async function connectOpenAI(run, stream) {
       event.type === 'session.output_transcript.delta' ? 'assistant' : null;
     if (!role || typeof event.delta !== 'string') return;
     if (role !== lastRole) run.log?.newTurn();
+    if (role === 'user') run.turnReplyText = '';
+    else run.turnReplyText = ((run.turnReplyText || '') + event.delta).slice(-2400);
     if (role === 'assistant') {
       if (lastRole !== role) transcript.textContent = '';
       transcript.textContent = (transcript.textContent + event.delta).slice(-2400);

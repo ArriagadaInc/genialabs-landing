@@ -171,7 +171,7 @@ nav .btn{min-height:46px;padding:0 20px;font-size:15px}
 .py-img{border-radius:var(--r);overflow:hidden;position:relative;min-height:380px}
 .py-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s}
 .py-img img:not(.on){opacity:0}
-.py-list{display:grid;gap:14px}
+.py-list,[data-py-group]:not([hidden]){display:grid;gap:14px}
 .pi{display:flex;gap:16px;padding:22px;border-radius:22px;background:#fff;border:1px solid var(--line)}
 .pi i{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--sand);font-style:normal;font:700 15px var(--mono);color:var(--green)}
 .pi p{color:var(--muted);font-size:15px;margin-top:4px}
@@ -378,7 +378,7 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
 
 <div class="marqw"><div class="marq" aria-hidden="true"><div id="marq"></div></div></div>
 
-<!-- voice-knowledge:start --><section class="band" id="servicios">
+<section class="band" id="servicios">
  <div class="wrap">
   <div class="rv"><span class="eyebrow">Lo que hacemos</span>
   <h2>¿Qué necesita tu pyme?</h2>
@@ -389,9 +389,9 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
    <article class="sc rv d2"><img src="/assets/img/landing/servicio-desarrollo.webp" alt="" loading="lazy"><h3>Sitios web, apps y sistemas a medida</h3><p>Diseñamos para tus clientes y para tu equipo, desde tu primera landing hasta un portal o panel interno.</p><ul><li>Sitios, catálogos y agendas</li><li>Apps, portales e integraciones</li></ul><a class="service-link" href="#portafolio">Ver portafolio</a></article>
   </div>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
-<!-- voice-knowledge:start --><section class="band dark" id="portafolio">
+<section class="band dark" id="portafolio">
  <div class="wrap">
   <div class="pf-head rv"><div><span class="eyebrow">Portafolio</span><h2>Sitios y apps <span class="grad">para vender y operar.</span></h2></div><a class="btn btn-g" href="#contacto" data-goal="web_app">Cotizar mi sitio o app</a></div>
   <div class="bento">
@@ -401,7 +401,7 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
   </div>
   <p class="note">Conceptos de diseño creados para mostrar nuestro estilo; no corresponden a clientes reales.</p>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
 <section class="band" id="genia" style="background:linear-gradient(180deg,var(--ink),#132430);color:#EAF1F4;overflow:hidden">
  <div class="wrap genia dark" style="background:none">
@@ -427,7 +427,7 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
   <div class="tabs rv" role="tablist" aria-label="Tipo de pyme"><button role="tab" aria-selected="true" data-py="0">Distribuidoras y comercio</button><button role="tab" aria-selected="false" data-py="1">Servicios y asesorías</button></div>
   <div class="py">
    <div class="py-img rv"><img class="on" src="/assets/img/pyme-distribuidora-1200.webp" alt="Un equipo prepara pedidos en una pequeña distribuidora." loading="lazy"><img src="/assets/img/pyme-servicios-1200.webp" alt="Dos personas trabajan juntas en una oficina de servicios profesionales." loading="lazy"></div>
-   <div class="py-list rv d1" id="pyList"></div>
+   <div class="py-list rv d1" id="pyList"><div data-py-group="0"><div class="pi"><i>01</i><div><h3>Papeleo y digitación</h3><p>Lee facturas, pedidos y documentos y registra sus datos sin copiarlos a mano.</p></div></div><div class="pi"><i>02</i><div><h3>Seguimiento a clientes</h3><p>Clasifica consultas y las deriva a la persona correcta, para que ninguna oportunidad se pierda.</p></div></div><div class="pi"><i>03</i><div><h3>Control y trazabilidad</h3><p>Alertas de vencimientos, responsables e historial para encontrar lo que necesitas a tiempo.</p></div></div></div><div data-py-group="1" hidden><div class="pi"><i>01</i><div><h3>Agenda y atención</h3><p>Coordina horas, recuerda citas y responde preguntas frecuentes, incluso fuera de horario.</p></div></div><div class="pi"><i>02</i><div><h3>Documentos por cliente</h3><p>Cada expediente ordenado por cliente o trámite, sin mover archivos a mano.</p></div></div><div class="pi"><i>03</i><div><h3>Un sitio que capta</h3><p>Tu web recibe la necesidad del cliente y sus antecedentes de forma ordenada antes de conversar.</p></div></div></div></div>
   </div>
  </div>
 </section>
@@ -446,7 +446,7 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
 </section>
 <dialog id="zoom"><button aria-label="Cerrar" id="zx">×</button><img id="zimg" alt="Diagrama ampliado del proceso"></dialog>
 
-<!-- voice-knowledge:start --><section class="band dark" id="ahorro">
+<section class="band dark" id="ahorro">
  <div class="wrap">
   <div class="save">
    <div class="rv" id="saveL">
@@ -489,9 +489,9 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
    </form>
   </div>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
-<!-- voice-knowledge:start --><section class="band" id="caso">
+<section class="band" id="caso">
  <div class="wrap">
   <div class="case rv">
    <span class="eyebrow">Caso real · asesoría previsional</span>
@@ -505,9 +505,9 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
    <div class="cta" style="position:relative;z-index:1"><a class="btn btn-p" href="#contacto">Agenda tu asesoría gratis</a></div>
   </div>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
-<!-- voice-knowledge:start --><section class="band" style="padding-top:0" id="ideas">
+<section class="band" style="padding-top:0" id="ideas">
  <div class="wrap">
   <div class="rv"><span class="eyebrow">Casos de uso por rubro</span><h2>¿Qué podríamos resolver en tu negocio?</h2></div>
   <div class="example-grid">
@@ -528,9 +528,9 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
   </details>
   <p class="lead">Son ejemplos de soluciones a evaluar contigo. Cada proyecto se define según tus datos, herramientas y equipo.</p>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
-<!-- voice-knowledge:start --><section class="band" style="background:var(--sand)" id="proceso">
+<section class="band" style="background:var(--sand)" id="proceso">
  <div class="wrap">
   <div class="rv"><span class="eyebrow">Cómo trabajamos</span><h2>Un primer proceso. Un alcance claro.</h2></div>
   <div class="steps">
@@ -541,9 +541,9 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
   <p class="lead rv">¿Buscas un sitio o una app? Revisamos el objetivo, las funcionalidades y las integraciones para cotizar el proyecto.</p>
   <details class="inc rv"><summary>Qué incluye la implementación y el soporte</summary><div class="ans">Conexiones con tus herramientas, lectura y clasificación de documentos, alertas, un panel de operación y capacitación. La operación mensual se acuerda por separado e incluye monitoreo, revisión de accesos y respaldos, mejoras y soporte. Asistentes internos, análisis de conversaciones y reportes con IA se cotizan aparte. WhatsApp usa la API oficial de Meta, con cargos adicionales.</div></details>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
-<!-- voice-knowledge:start --><section class="band" id="faq">
+<section class="band" id="faq">
  <div class="wrap faqg">
   <div class="rv"><span class="eyebrow">Preguntas frecuentes</span><h2>Antes de empezar, resolvamos tus dudas.</h2><p class="lead">¿Te quedó otra? Pregúntale a Genia.</p><div class="cta"><button class="btn btn-l" data-open="chat" aria-haspopup="dialog" aria-controls="panel">Preguntarle a Genia</button></div></div>
   <div class="qa rv d1" id="qa">
@@ -553,7 +553,7 @@ footer .big2{font:800 clamp(60px,14vw,200px)/.8 var(--disp);font-stretch:125%;le
    <details><summary>¿Cómo me ayuda Genia Labs con la Ley 21.719?</summary><div class="ans">Te ayudamos a inventariar datos, definir accesos y preparar un flujo para responder solicitudes sobre datos personales. El servicio cubre diagnóstico e implementación técnica. La validación jurídica requiere un alcance profesional aparte. La Ley 21.719 entra en vigencia el 15 de octubre de 2027.</div></details>
   </div>
  </div>
-</section><!-- voice-knowledge:end -->
+</section>
 
 <section class="band dark" id="contacto" style="overflow:hidden">
  <div class="blob b1" style="left:auto;right:-140px;top:20%"></div>
@@ -640,8 +640,7 @@ $$('.sc').forEach(c=>c.addEventListener('pointermove',e=>{const r=c.getBoundingC
 /* tilt portafolio */
 if(!rm&&matchMedia('(hover:hover)').matches)$$('.tilt').forEach(c=>{c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(1000px) rotateY(${x*6}deg) rotateX(${-y*6}deg)`});c.addEventListener('pointerleave',()=>c.style.transform='')});
 /* pymes */
-const PY=[[['01','Papeleo y digitación','Lee facturas, pedidos y documentos y registra sus datos sin copiarlos a mano.'],['02','Seguimiento a clientes','Clasifica consultas y las deriva a la persona correcta, para que ninguna oportunidad se pierda.'],['03','Control y trazabilidad','Alertas de vencimientos, responsables e historial para encontrar lo que necesitas a tiempo.']],[['01','Agenda y atención','Coordina horas, recuerda citas y responde preguntas frecuentes, incluso fuera de horario.'],['02','Documentos por cliente','Cada expediente ordenado por cliente o trámite, sin mover archivos a mano.'],['03','Un sitio que capta','Tu web recibe la necesidad del cliente y sus antecedentes de forma ordenada antes de conversar.']]];
-const drawPy=k=>{$('#pyList').innerHTML=PY[k].map(p=>`<div class="pi"><i>${p[0]}</i><div><h3>${p[1]}</h3><p>${p[2]}</p></div></div>`).join('');$$('.py-img img').forEach((im,i)=>im.classList.toggle('on',i==k));$$('[data-py]').forEach(b=>b.setAttribute('aria-selected',b.dataset.py==k))};
+const drawPy=k=>{$$('[data-py-group]').forEach(group=>group.hidden=group.dataset.pyGroup!=k);$$('.py-img img').forEach((im,i)=>im.classList.toggle('on',i==k));$$('[data-py]').forEach(b=>b.setAttribute('aria-selected',b.dataset.py==k))};
 $$('[data-py]').forEach(b=>b.onclick=()=>drawPy(+b.dataset.py));drawPy(0);
 /* zoom diagramas */
 const zs=['/assets/img/bpmn-proceso-actual.svg','/assets/img/bpmn-propuesta-automatizacion.svg'];

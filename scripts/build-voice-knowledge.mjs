@@ -20,10 +20,7 @@ export function buildKnowledge() {
     ['https://genialabs.cl/privacidad', 'src/privacidad.html'],
   ].map(([url, path]) => {
     const html = fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-    if (path !== 'src/index.html') return { url, text: publicText(html) };
-    const sections = Array.from(html.matchAll(/<!-- voice-knowledge:start -->([\s\S]*?)<!-- voice-knowledge:end -->/g), match => match[1]);
-    if (!sections.length) throw new Error('Landing has no marked voice knowledge');
-    return { url, text: publicText('<main>' + sections.join('\n') + '</main>') };
+    return { url, text: publicText(html) };
   });
 }
 
