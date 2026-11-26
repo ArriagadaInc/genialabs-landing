@@ -272,7 +272,7 @@ async function begin() {
           };
           run.source.connect(run.worklet); run.worklet.connect(run.silent); run.silent.connect(run.audio.destination);
           run.activity.waiting(); feedback(run);
-          socket.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'Salúdame brevemente como asistente virtual de Genia Labs y pregúntame a qué se dedica mi negocio.' }] }], turnComplete: true } }));
+          socket.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'Preséntate brevemente como Genia, asistente de IA y parte del equipo de Genia Labs y pregúntame a qué se dedica mi negocio.' }] }], turnComplete: true } }));
           run.timeout = setTimeout(() => { if (current(run)) end('Terminamos esta conversación de tres minutos. Si quieres seguir, agenda tu asesoría gratis.'); }, Math.min(Number(session.maxSeconds) || 180, 180) * 1000);
         }
         const content = message.serverContent;
