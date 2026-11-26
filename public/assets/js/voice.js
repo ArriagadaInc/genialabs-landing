@@ -41,6 +41,8 @@ function feedback(run) {
 }
 function current(run) { return active === run && !run.cancelled; }
 const waitPhrases = ['Dame un momento.', 'Estoy pensando cómo ayudarte.'];
+const stalledAdvice = 'Esta vez no pude completar mi respuesta. Si quieres entrar en más detalle, te recomiendo agendar una asesoría gratis. En nuestro equipo podemos revisar tu proceso contigo.';
+const closingVoice = {};
 function stopWaitNotice(run) {
   clearTimeout(run.replyTimeout);
   run.lastSpeech = null;
@@ -61,13 +63,18 @@ function checkWait(run, userSpeaking, assistantSpeaking) {
   run.lastSpeech = null;
   // Release the microphone and restore the start button if this turn never gets audio.
   run.replyTimeout = setTimeout(() => {
-    if (current(run)) end('La respuesta de voz tardó demasiado. Pulsa «Aceptar e iniciar» para volver a conversar o usa el formulario de contacto.');
+    if (!current(run)) return;
+    end(stalledAdvice);
+    speakNotice(closingVoice, stalledAdvice);
   }, 12000);
   const phrase = waitPhrases[run.noticeCount++ % waitPhrases.length];
   state('thinking', phrase);
+  speakNotice(run, phrase);
+}
+function speakNotice(run, phrase) {
   const synth = window.speechSynthesis;
   if (!synth || !window.SpeechSynthesisUtterance) return;
-  const speech = new SpeechSynthesisUtterance(phrase);
+  const speech = new window.SpeechSynthesisUtterance(phrase);
   speech.lang = 'es-CL';
   const voices = synth.getVoices().filter(v => v.localService && /^es/i.test(v.lang));
   speech.voice = voices.find(v => v.lang === 'es-CL') || voices[0] || null;
@@ -93,6 +100,7 @@ function clearPlayback(run) {
   run.playing.clear(); run.nextAudio = 0;
 }
 function end(text = 'Conversación terminada. Puedes volver a empezar o agendar tu asesoría.') {
+  stopWaitNotice(closingVoice);
   const run = active;
   active = null;
   if (run) {
@@ -270,6 +278,7 @@ function playAudio(run, part) {
 
 async function begin() {
   if (active || !available || !storageAvailable) return;
+  stopWaitNotice(closingVoice);
   const useOpenAI = provider === 'openai';
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !(useOpenAI ? window.RTCPeerConnection : window.AudioWorkletNode)) {
     state('idle', 'Tu navegador no permite la conversación por voz. Puedes usar el formulario de contacto.'); return;
