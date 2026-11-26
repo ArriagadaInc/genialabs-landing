@@ -9,7 +9,7 @@ test('assistant knowledge stays synchronized with published page sources', () =>
   const text = KNOWLEDGE_SOURCES.map(s => s.text).join('\n');
   for (const fact of ['el diagnóstico se descuenta si seguimos', 'WhatsApp usa la API oficial de Meta', '40 horas', 'contacto@genialabs.cl', 'autorizas a Genia Labs a guardar y revisar la transcripción']) assert.ok(text.includes(fact), fact);
   assert.ok(!text.includes('precios internos'));
-  for (const fact of ['Coordinar horas y recordar citas', 'Un asistente que entiende tus datos', 'Consultar procedimientos con un asistente interno', 'Son ejemplos de soluciones a evaluar contigo', 'Sitios web, apps y sistemas a medida', '15 de octubre de 2027']) assert.ok(text.includes(fact), fact);
+  for (const fact of ['Coordinar horas y recordar citas', 'Un asistente que entiende tus datos', 'Casos de uso por rubro', 'Con OCR leemos facturas, órdenes de compra y notas de crédito', 'Son ejemplos de soluciones a evaluar contigo', 'Sitios web, apps y sistemas a medida', '15 de octubre de 2027']) assert.ok(text.includes(fact), fact);
   assert.ok(SYSTEM_INSTRUCTION.includes(text.split('\n')[0]));
   assert.ok(SYSTEM_INSTRUCTION.includes('nunca confundas los montos de la calculadora'));
   assert.ok(SYSTEM_INSTRUCTION.includes('No asegures que todos los proyectos cuestan menos que un sueldo'));
