@@ -61,6 +61,7 @@ export async function handleSession(request, { env = process.env, fetchImpl = fe
   const model = env.GEMINI_LIVE_MODEL || 'gemini-3.8-live';
   if (!/^[a-z0-9.-]+$/.test(model)) return json({ error: 'voice_unavailable' }, 503);
   const setup = createSetup(model, recording);
+  let stage = 'gemini_token_request';
   try {
     const result = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
       method: 'POST',
@@ -83,14 +84,23 @@ export async function handleSession(request, { env = process.env, fetchImpl = fe
       console.warn('voice_token_failed', { httpStatus: result.status, detail: detail.slice(0,1000) });
       return json({ error: result.status === 429 ? 'busy' : 'voice_unavailable' }, result.status === 429 ? 429 : 503);
     }
+    stage = 'gemini_token_response';
     const token = await result.json();
     if (typeof token.name !== 'string' || !token.name.startsWith('auth_tokens/')) {
       console.warn('voice_token_invalid_response');
       return json({ error: 'voice_unavailable' }, 503);
     }
+    stage = 'transcript_storage';
     const log = recording ? await createLog(env, fetchImpl, now()) : null;
     return json({ token: token.name, model: setup.model, maxSeconds: SESSION_SECONDS, log });
-  } catch { console.warn('voice_session_setup_failed'); return json({ error: 'voice_unavailable' }, 503); }
+  } catch (error) {
+    const code = error?.cause?.code;
+    console.warn('voice_session_setup_failed', {
+      stage,
+      networkCode: typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : undefined,
+    });
+    return json({ error: 'voice_unavailable' }, 503);
+  }
 }
 
 export default request => handleSession(request);
