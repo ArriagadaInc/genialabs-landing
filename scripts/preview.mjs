@@ -6,7 +6,7 @@ import { handleSession } from '../netlify/functions/voice-session.mjs';
 import { handleLog } from '../netlify/functions/voice-log.mjs';
 import { handleDashboard } from '../netlify/functions/dashboard.mjs';
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
-const types = { '.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.xml':'application/xml' };
+const types = { '.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.woff2':'font/woff2','.xml':'application/xml' };
 const security = {};
 for (const line of fs.readFileSync(path.join(root,'_headers'),'utf8').split(/\r?\n/).slice(1)) {
  if (!line.trim()) break;
