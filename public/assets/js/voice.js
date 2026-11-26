@@ -42,6 +42,7 @@ function feedback(run) {
 function current(run) { return active === run && !run.cancelled; }
 const waitPhrases = ['Dame un momento.', 'Estoy pensando cómo ayudarte.'];
 function stopWaitNotice(run) {
+  clearTimeout(run.replyTimeout);
   run.lastSpeech = null;
   if (run.notice) {
     run.notice = null;
@@ -58,6 +59,10 @@ function checkWait(run, userSpeaking, assistantSpeaking) {
   }
   if (run.lastSpeech == null || performance.now() - run.lastSpeech < 2700) return;
   run.lastSpeech = null;
+  // Release the microphone and restore the start button if this turn never gets audio.
+  run.replyTimeout = setTimeout(() => {
+    if (current(run)) end('La respuesta de voz tardó demasiado. Pulsa «Aceptar e iniciar» para volver a conversar o usa el formulario de contacto.');
+  }, 12000);
   const phrase = waitPhrases[run.noticeCount++ % waitPhrases.length];
   state('thinking', phrase);
   const synth = window.speechSynthesis;
