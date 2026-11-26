@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { allowedOrigin, CONSENT_VERSION, createLog, storeConfig } from '../lib/voice-store.mjs';
 import { KNOWLEDGE_SOURCES } from '../lib/voice-knowledge.mjs';
 export const SESSION_SECONDS = 180;
@@ -37,8 +38,19 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 // Injected dependencies let tests verify the actual provisioning contract without credentials.
 export async function handleSession(request, { env = process.env, fetchImpl = fetch, now = Date.now } = {}) {
   if (!['GET', 'POST'].includes(request.method)) return json({ error: 'method_not_allowed' }, 405);
-  const enabled = env.VOICE_ENABLED === 'true' && Boolean(env.GEMINI_API_KEY);
-  if (request.method === 'GET') return json({ enabled: enabled && Boolean(storeConfig(env)), maxSeconds: SESSION_SECONDS, storageAvailable: Boolean(storeConfig(env)), consentVersion: CONSENT_VERSION });
+  const privateTest = new URL(request.url).searchParams.get('preview') === 'openai';
+  if (privateTest) {
+    const password = env.DASHBOARD_PASSWORD;
+    const header = request.headers.get('authorization') || '';
+    const digest = value => createHash('sha256').update(value).digest();
+    if (!password || password.length < 20 || !header.startsWith('Bearer ') ||
+        !timingSafeEqual(digest(header.slice(7)), digest(password))) {
+      return json({ error: 'unauthorized' }, 401);
+    }
+  }
+  const useOpenAI = privateTest || env.VOICE_PROVIDER === 'openai';
+  const enabled = env.VOICE_ENABLED === 'true' && Boolean(useOpenAI ? env.OPENAI_API_KEY : env.GEMINI_API_KEY);
+  if (request.method === 'GET') return json({ enabled: enabled && Boolean(storeConfig(env)), maxSeconds: SESSION_SECONDS, storageAvailable: Boolean(storeConfig(env)), consentVersion: CONSENT_VERSION, ...(useOpenAI ? { provider: 'openai' } : {}) });
   if (!allowedOrigin(request, env)) return json({ error: 'forbidden_origin' }, 403);
   if (!enabled) return json({ error: 'voice_unavailable' }, 503);
   if (!(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'invalid_request' }, 400);
@@ -50,7 +62,7 @@ export async function handleSession(request, { env = process.env, fetchImpl = fe
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 256) { await reader.cancel(); return json({ error: 'invalid_request' }, 413); }
+    if (size > (useOpenAI ? 65536 : 256)) { await reader.cancel(); return json({ error: 'invalid_request' }, 413); }
     chunks.push(value);
   }
   let body;
@@ -58,6 +70,11 @@ export async function handleSession(request, { env = process.env, fetchImpl = fe
   if (body?.consent !== true) return json({ error: 'consent_required' }, 400);
   const recording = body.saveTranscript === true;
   if (!recording || body.consentVersion !== CONSENT_VERSION || !storeConfig(env)) return json({ error: 'storage_consent_unavailable' }, 400);
+  if (useOpenAI) {
+    if (body.provider !== 'openai' || typeof body.sdp !== 'string' || !/^v=0\r?\n/.test(body.sdp)) return json({ error: 'invalid_request' }, 400);
+    return startOpenAILive(body.sdp, env, fetchImpl, now);
+  }
+  if (body.provider === 'openai') return json({ error: 'provider_changed' }, 409);
   const model = env.GEMINI_LIVE_MODEL || 'gemini-3.8-live';
   if (!/^[a-z0-9.-]+$/.test(model)) return json({ error: 'voice_unavailable' }, 503);
   const setup = createSetup(model, recording);
@@ -99,6 +116,40 @@ export async function handleSession(request, { env = process.env, fetchImpl = fe
       stage,
       networkCode: typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : undefined,
     });
+    return json({ error: 'voice_unavailable' }, 503);
+  }
+}
+
+async function startOpenAILive(sdp, env, fetchImpl, now) {
+  let stage = 'transcript_storage';
+  try {
+    const log = await createLog(env, fetchImpl, now());
+    stage = 'openai_live_session';
+    const response = await fetchImpl('https://api.openai.com/v1/live/sessions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session: {
+          model: 'gpt-live-1.1',
+          instructions: SYSTEM_INSTRUCTION + '\nUsa un español de Chile natural y claro, con pausas breves y sin exagerar el acento. Habla como en una conversación, con calidez y sin leer listas en voz alta.',
+          audio: { output: { voice: 'marin' } },
+          store: false,
+          input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'Saluda ahora en español. Preséntate brevemente como Genia, asistente de IA de Genia Labs, pregunta en qué puedes ayudar y luego escucha.' }] }],
+        },
+        transport: { type: 'webrtc', sdp },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.warn('voice_openai_failed', { httpStatus: response.status });
+      return json({ error: response.status === 429 ? 'busy' : 'voice_unavailable' }, response.status === 429 ? 429 : 503);
+    }
+    const result = await response.json();
+    const answer = result.transport?.sdp;
+    if (result.transport?.type !== 'webrtc' || typeof answer !== 'string' || !/^v=0\r?\n/.test(answer)) throw new Error('Invalid SDP');
+    return json({ provider: 'openai', sdp: answer, maxSeconds: SESSION_SECONDS, log });
+  } catch {
+    console.warn('voice_session_setup_failed', { stage });
     return json({ error: 'voice_unavailable' }, 503);
   }
 }

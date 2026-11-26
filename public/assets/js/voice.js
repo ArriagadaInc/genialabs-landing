@@ -10,11 +10,18 @@ const status = document.getElementById('voiceStatus');
 const transcript = document.getElementById('voiceTranscript');
 const indicator = document.getElementById('voiceIndicator');
 const saveStatus = document.getElementById('voiceSaveStatus');
+const liveAudio = document.getElementById('voiceLiveAudio');
+const providerLabel = document.getElementById('voiceProvider');
+const previewForm = document.getElementById('voicePreviewAccess');
+const privatePreview = previewForm && new URLSearchParams(location.search).get('prueba-voz') === 'openai';
+const sessionEndpoint = '/.netlify/functions/voice-session' + (privatePreview ? '?preview=openai' : '');
+let previewPassword = '';
 let storageAvailable = false;
 let consentVersion = null;
 let active = null;
 let previousFocus;
 let available = null;
+let provider = 'gemini';
 const unavailableMessage = 'El asistente por voz está descansando por ahora. Intenta más tarde o podemos ayudarte acá: pulsa «Agendar asesoría gratis».';
 
 function state(name, text) {
@@ -51,6 +58,14 @@ function end(text = 'Conversación terminada. Puedes volver a empezar o agendar 
     run.source?.disconnect(); run.silent?.disconnect();
     run.stream?.getTracks().forEach(track => track.stop());
     run.socket?.close();
+    if (run.channel?.readyState === 'open') {
+      try { run.channel.send(JSON.stringify({ type: 'session.close' })); } catch { /* already disconnected */ }
+    }
+    run.peer?.close();
+    if (liveAudio?.srcObject) {
+      liveAudio.srcObject = null;
+      liveAudio.hidden = true;
+    }
     run.audio?.close().catch(() => {});
   }
   start.disabled = available === false; start.hidden = false; stop.hidden = true;
@@ -60,17 +75,119 @@ function end(text = 'Conversación terminada. Puedes volver a empezar o agendar 
 
 async function checkAvailability() {
   start.disabled = true;
+  if (privatePreview && !previewPassword) {
+    previewForm.hidden = false;
+    state('idle', 'Prueba privada de OpenAI. Ingresa la clave del panel de conversaciones.');
+    return;
+  }
   try {
-    const response = await fetch('/.netlify/functions/voice-session', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    const response = await fetch(sessionEndpoint, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6000),
+      ...(privatePreview ? { headers: { Authorization: `Bearer ${previewPassword}` } } : {}),
+    });
+    if (privatePreview && response.status === 401) {
+      previewPassword = '';
+      available = false;
+      previewForm.hidden = false;
+      state('idle', 'La clave del panel no es válida. Intenta de nuevo.');
+      return;
+    }
     const data = response.ok ? await response.json() : null;
     available = data?.enabled === true && data?.storageAvailable === true;
     storageAvailable = data?.storageAvailable === true;
     consentVersion = data?.consentVersion;
+    provider = data?.provider === 'openai' ? 'openai' : 'gemini';
+    providerLabel.textContent = provider === 'openai' ? 'OpenAI' : 'Google Gemini';
   } catch { available = false; }
   if (!dialog.open) return;
   start.disabled = !available;
   saveStatus.textContent = '';
   state('idle', available ? 'Listo para conversar. Tú decides cuándo activar el micrófono.' : unavailableMessage);
+}
+
+function startLog(run, token) {
+  if (!token) throw new Error('Missing storage session');
+  run.log = new ConversationLog(token, { report: text => { if (active === run || !active) saveStatus.textContent = text; } });
+  run.logTimer = setInterval(() => run.log.save(), 5000);
+}
+
+async function connectOpenAI(run, stream) {
+  const peer = new RTCPeerConnection();
+  run.peer = peer;
+  const channel = peer.createDataChannel('oai-events');
+  run.channel = channel;
+  let lastRole;
+  for (const track of stream.getAudioTracks()) peer.addTrack(track, stream);
+  peer.ontrack = ({ track }) => {
+    if (!current(run)) return;
+    liveAudio.srcObject = new MediaStream([track]);
+    liveAudio.play().catch(() => { if (current(run)) liveAudio.hidden = false; });
+  };
+  peer.onconnectionstatechange = () => {
+    if (current(run) && peer.connectionState === 'failed') end(unavailableMessage);
+  };
+  channel.onclose = () => { if (current(run)) end(unavailableMessage); };
+  channel.onmessage = ({ data }) => {
+    if (!current(run)) return;
+    let event;
+    try { event = JSON.parse(data); } catch { return; }
+    if (event.type === 'error') { end(unavailableMessage); return; }
+    if (event.type === 'session.closed') { end(); return; }
+    if (event.type === 'session.started' && !run.ready) {
+      run.ready = true;
+      clearTimeout(run.connectionTimer);
+      window.geniaTrack?.('voice_session_start');
+      state('listening', 'Te escucho. Puedes hablar cuando quieras.');
+      run.timeout = setTimeout(() => { if (current(run)) end('Terminamos esta conversación de tres minutos. Si quieres seguir, agenda tu asesoría gratis.'); }, 180000);
+    }
+    const role = event.type === 'session.input_transcript.delta' ? 'user' :
+      event.type === 'session.output_transcript.delta' ? 'assistant' : null;
+    if (!role || typeof event.delta !== 'string') return;
+    if (role !== lastRole) run.log?.newTurn();
+    if (role === 'assistant') {
+      if (lastRole !== role) transcript.textContent = '';
+      transcript.textContent = (transcript.textContent + event.delta).slice(-2400);
+    } else if (!run.analyticsUsed) {
+      run.analyticsUsed = true;
+      window.geniaTrack?.('voice_assistant_use');
+    }
+    lastRole = role;
+    run.log?.append(role, event.delta);
+  };
+  const offer = await peer.createOffer();
+  if (!current(run)) return;
+  await peer.setLocalDescription(offer);
+  if (peer.iceGatheringState !== 'complete') {
+    await new Promise((resolve, reject) => {
+      const signal = run.abort.signal;
+      const onAbort = () => { cleanup(); reject(signal.reason); };
+      const onState = () => { if (peer.iceGatheringState === 'complete') { cleanup(); resolve(); } };
+      const cleanup = () => {
+        peer.removeEventListener('icegatheringstatechange', onState);
+        signal.removeEventListener('abort', onAbort);
+      };
+      peer.addEventListener('icegatheringstatechange', onState);
+      signal.addEventListener('abort', onAbort, { once: true });
+      if (signal.aborted) onAbort(); else onState();
+    });
+  }
+  if (!current(run)) return;
+  const response = await fetch(sessionEndpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(privatePreview ? { Authorization: `Bearer ${previewPassword}` } : {}),
+    },
+    body: JSON.stringify({ provider: 'openai', sdp: peer.localDescription.sdp, consent: true, saveTranscript: true, consentVersion }),
+    signal: run.abort.signal,
+  });
+  if (!response.ok) throw new Error('Live session unavailable');
+  const session = await response.json();
+  if (!current(run)) return;
+  if (session.provider !== 'openai') throw new Error('Unexpected voice provider');
+  startLog(run, session.log?.token);
+  await peer.setRemoteDescription({ type: 'answer', sdp: session.sdp });
 }
 
 function playAudio(run, part) {
@@ -95,11 +212,12 @@ function playAudio(run, part) {
 
 async function begin() {
   if (active || !available || !storageAvailable) return;
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+  const useOpenAI = provider === 'openai';
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !(useOpenAI ? window.RTCPeerConnection : window.AudioWorkletNode)) {
     state('idle', 'Tu navegador no permite la conversación por voz. Puedes usar el formulario de contacto.'); return;
   }
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) { state('idle', 'Prueba con un navegador actualizado o usa el formulario.'); return; }
+  if (!useOpenAI && !Audio) { state('idle', 'Prueba con un navegador actualizado o usa el formulario.'); return; }
   const wantsSave = storageAvailable;
   const run = { cancelled: false, abort: new AbortController(), playing: new Set(), nextAudio: 0, activity: new VoiceActivity() };
   saveStatus.textContent = '';
@@ -108,7 +226,7 @@ async function begin() {
   run.connectionTimer = setTimeout(() => { if (current(run)) end('No pudimos iniciar el micrófono a tiempo. Puedes volver a intentar o usar el formulario.'); }, 30000);
   try {
     // Resume in the click gesture, before asynchronous permission/token requests (Safari).
-    run.audio = new Audio(); await run.audio.resume();
+    if (!useOpenAI) { run.audio = new Audio(); await run.audio.resume(); }
     if (!current(run)) return;
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     if (!current(run)) { stream.getTracks().forEach(track => track.stop()); return; }
@@ -116,6 +234,7 @@ async function begin() {
     state('connecting', 'Conectando con el asistente…');
     clearTimeout(run.connectionTimer);
     run.connectionTimer = setTimeout(() => { if (current(run)) end(unavailableMessage); }, 15000);
+    if (useOpenAI) { await connectOpenAI(run, stream); return; }
     const [, response] = await Promise.all([run.audio.audioWorklet.addModule('/assets/js/voice-capture.js'), fetch('/.netlify/functions/voice-session', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, saveTranscript: wantsSave, consentVersion }), signal: run.abort.signal,
     })]);
@@ -123,12 +242,7 @@ async function begin() {
     if (!response.ok) { end(unavailableMessage); return; }
     const session = await response.json();
     if (!current(run)) return;
-    if (wantsSave && !session.log?.token) throw new Error('Missing storage session');
-    if (wantsSave) {
-      run.log = new ConversationLog(session.log.token, { report: text => { if (active === run || !active) saveStatus.textContent = text; } });
-      run.logTimer = setInterval(() => run.log.save(), 5000);
-      saveStatus.textContent = '';
-    }
+    if (wantsSave) startLog(run, session.log?.token);
     if (typeof session.token !== 'string' || !session.token.startsWith('auth_tokens/') || !/^models\/[a-z0-9.-]+$/.test(session.model)) throw new Error('Invalid session');
     const socket = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(session.token)}`);
     run.socket = socket;
@@ -190,6 +304,13 @@ async function begin() {
 launch.addEventListener('click', () => {
   previousFocus = document.activeElement; dialog.showModal(); launch.setAttribute('aria-expanded', 'true');
   window.geniaTrack?.('voice_assistant_open');
+  checkAvailability();
+});
+if (privatePreview) previewForm.addEventListener('submit', event => {
+  event.preventDefault();
+  previewPassword = previewForm.elements.password.value;
+  previewForm.reset();
+  previewForm.hidden = true;
   checkAvailability();
 });
 document.getElementById('voiceClose').addEventListener('click', () => dialog.close());

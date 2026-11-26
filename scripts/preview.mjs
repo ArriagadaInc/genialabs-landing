@@ -17,7 +17,7 @@ http.createServer(async (req,res)=>{
  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
  if(['/.netlify/functions/voice-session','/.netlify/functions/voice-log','/.netlify/functions/dashboard'].includes(pathname)) {
   const chunks=[]; let size=0;
-  for await(const chunk of req) { size+=chunk.length; if(size>(pathname.endsWith('voice-log')?45000:256)){res.writeHead(413);res.end();return;} chunks.push(chunk); }
+  for await(const chunk of req) { size+=chunk.length; if(size>(pathname.endsWith('voice-log')?45000:pathname.endsWith('voice-session') && process.env.VOICE_PROVIDER === 'openai'?65536:256)){res.writeHead(413);res.end();return;} chunks.push(chunk); }
   const method=req.method;
   const request=new Request('http://127.0.0.1:4173'+req.url,{method,headers:req.headers,...(!['GET','HEAD'].includes(method)?{body:Buffer.concat(chunks)}:{})});
   const handler=pathname.endsWith('dashboard')?handleDashboard:pathname.endsWith('voice-log')?handleLog:handleSession;
