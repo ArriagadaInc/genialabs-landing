@@ -752,14 +752,8 @@ $$('.rv').forEach(el=>io.observe(el));
     <h2 id="voiceTitle">Conversa con Genia</h2>
     <p class="voice-intro">Cuéntame qué quieres automatizar, qué datos necesitas ordenar o qué sitio o app tienes en mente.</p>
     <p id="voiceStatus" class="voice-status" role="status" aria-live="polite">Preparando el asistente…</p>
-    <form id="voicePreviewAccess" class="f" method="post" hidden>
-      <label for="voicePreviewPassword">Clave del panel de conversaciones</label>
-      <input id="voicePreviewPassword" name="password" type="password" required>
-      <button class="voice-primary" type="submit">Habilitar prueba privada</button>
-    </form>
     <button id="voiceStart" class="voice-primary" type="button" aria-describedby="voiceConsentNotice" disabled>Aceptar e iniciar</button>
     <button id="voiceStop" class="voice-primary" type="button" hidden>Terminar conversación</button>
-    <audio id="voiceLiveAudio" controls autoplay hidden aria-label="Audio de Genia"></audio>
     <p id="voicePrivacy" class="voice-privacy">Tu voz se procesa con <span id="voiceProvider">Google Gemini</span>. Genia Labs guarda la transcripción con tu autorización. Evita datos sensibles. Máximo 3 minutos.</p>
     <p id="voiceConsentNotice" class="voice-consent">Al pulsar «Aceptar e iniciar», autorizas a Genia Labs a guardar y revisar la transcripción de esta conversación para preparar tu asesoría. <a href="/privacidad">Privacidad</a></p>
     <p id="voiceSaveStatus" class="voice-privacy" role="status" aria-live="polite"></p>
