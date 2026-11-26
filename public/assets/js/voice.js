@@ -40,6 +40,49 @@ function feedback(run) {
   }
 }
 function current(run) { return active === run && !run.cancelled; }
+const waitPhrases = ['Dame un momento.', 'Estoy pensando cómo ayudarte.'];
+function stopWaitNotice(run) {
+  run.lastSpeech = null;
+  if (run.notice) {
+    run.notice = null;
+    window.speechSynthesis?.cancel();
+  }
+}
+function checkWait(run, userSpeaking, assistantSpeaking) {
+  if (!run.ready) return;
+  if (assistantSpeaking) { stopWaitNotice(run); return; }
+  if (userSpeaking) {
+    stopWaitNotice(run);
+    run.lastSpeech = performance.now();
+    return;
+  }
+  if (run.lastSpeech == null || performance.now() - run.lastSpeech < 2700) return;
+  run.lastSpeech = null;
+  const phrase = waitPhrases[run.noticeCount++ % waitPhrases.length];
+  state('thinking', phrase);
+  const synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return;
+  const speech = new SpeechSynthesisUtterance(phrase);
+  speech.lang = 'es-CL';
+  const voices = synth.getVoices().filter(v => v.localService && /^es/i.test(v.lang));
+  speech.voice = voices.find(v => v.lang === 'es-CL') || voices[0] || null;
+  run.notice = speech;
+  speech.onend = speech.onerror = () => { if (run.notice === speech) run.notice = null; };
+  synth.speak(speech);
+}
+function audioMeter(run, stream) {
+  const source = run.audio.createMediaStreamSource(stream);
+  const meter = run.audio.createAnalyser();
+  meter.fftSize = 2048;
+  source.connect(meter);
+  const frame = new Float32Array(meter.fftSize);
+  return () => {
+    meter.getFloatTimeDomainData(frame);
+    let energy = 0;
+    for (const sample of frame) energy += sample * sample;
+    return Math.sqrt(energy / frame.length);
+  };
+}
 function clearPlayback(run) {
   for (const source of run.playing) { try { source.stop(); } catch { /* already stopped */ } }
   run.playing.clear(); run.nextAudio = 0;
@@ -49,6 +92,7 @@ function end(text = 'Conversación terminada. Puedes volver a empezar o agendar 
   active = null;
   if (run) {
     run.cancelled = true; run.abort.abort();
+    stopWaitNotice(run); clearInterval(run.meterTimer);
     run.activity.reset();
     clearTimeout(run.timeout); clearTimeout(run.connectionTimer);
     clearInterval(run.logTimer);
@@ -115,6 +159,14 @@ function startLog(run, token) {
 async function connectOpenAI(run, stream) {
   const peer = new RTCPeerConnection();
   run.peer = peer;
+  if (run.audio) {
+    const inputLevel = audioMeter(run, stream);
+    let voiced = 0;
+    run.meterTimer = setInterval(() => {
+      voiced = inputLevel() > .018 ? voiced + 1 : 0;
+      checkWait(run, voiced >= 2, (run.outputLevel?.() || 0) > .004);
+    }, 40);
+  }
   const channel = peer.createDataChannel('oai-events');
   run.channel = channel;
   let lastRole;
@@ -122,6 +174,7 @@ async function connectOpenAI(run, stream) {
   peer.ontrack = ({ track }) => {
     if (!current(run)) return;
     liveAudio.srcObject = new MediaStream([track]);
+    if (run.audio) run.outputLevel = audioMeter(run, liveAudio.srcObject);
     liveAudio.play().catch(() => { if (current(run)) liveAudio.hidden = false; });
   };
   peer.onconnectionstatechange = () => {
@@ -202,7 +255,7 @@ function playAudio(run, part) {
   run.playing.add(source);
   const when = Math.max(run.audio.currentTime + 0.025, run.nextAudio);
   run.nextAudio = when + buffer.duration;
-  run.activity.audioStarted(); feedback(run);
+  stopWaitNotice(run); run.activity.audioStarted(); feedback(run);
   source.onended = () => {
     run.playing.delete(source);
     if (current(run) && run.playing.size === 0) { run.activity.playbackEnded(); feedback(run); }
@@ -219,14 +272,14 @@ async function begin() {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!useOpenAI && !Audio) { state('idle', 'Prueba con un navegador actualizado o usa el formulario.'); return; }
   const wantsSave = storageAvailable;
-  const run = { cancelled: false, abort: new AbortController(), playing: new Set(), nextAudio: 0, activity: new VoiceActivity() };
+  const run = { cancelled: false, abort: new AbortController(), playing: new Set(), nextAudio: 0, activity: new VoiceActivity(), noticeCount: 0 };
   saveStatus.textContent = '';
   active = run; start.hidden = true; stop.hidden = false; transcript.textContent = '';
   state('connecting', 'Preparando el micrófono…');
   run.connectionTimer = setTimeout(() => { if (current(run)) end('No pudimos iniciar el micrófono a tiempo. Puedes volver a intentar o usar el formulario.'); }, 30000);
   try {
     // Resume in the click gesture, before asynchronous permission/token requests (Safari).
-    if (!useOpenAI) { run.audio = new Audio(); await run.audio.resume(); }
+    if (Audio) { run.audio = new Audio(); await run.audio.resume(); }
     if (!current(run)) return;
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     if (!current(run)) { stream.getTracks().forEach(track => track.stop()); return; }
@@ -269,6 +322,7 @@ async function begin() {
             let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
             socket.send(JSON.stringify({ realtimeInput: { audio: { data: btoa(binary), mimeType: `audio/pcm;rate=${data.rate}` } } }));
             run.activity.microphone(data.samples, performance.now()); feedback(run);
+            checkWait(run, run.activity.hotFrames >= 3, run.playing.size > 0);
           };
           run.source.connect(run.worklet); run.worklet.connect(run.silent); run.silent.connect(run.audio.destination);
           run.activity.waiting(); feedback(run);

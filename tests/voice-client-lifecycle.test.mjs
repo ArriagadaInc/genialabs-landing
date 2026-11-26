@@ -26,6 +26,7 @@ function client(provider) {
     async resume() {} async close() {}
     audioWorklet = { async addModule() {} };
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() { return { getFloatTimeDomainData(frame) { frame.fill(0); } }; }
     createGain() { return { gain: {}, connect() {}, disconnect() {} }; }
   }
   class Socket {
